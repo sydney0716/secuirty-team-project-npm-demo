@@ -1,2 +1,3 @@
 tex/
 *.tgz
+.DS_store
