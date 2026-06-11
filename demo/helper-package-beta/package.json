@@ -1,0 +1,22 @@
+{
+  "name": "edu-npm-helper-beta",
+  "version": "1.0.0",
+  "description": "Second benign helper dependency for the educational npm dependency-chain demo.",
+  "main": "index.js",
+  "scripts": {
+    "pack:dry-run": "npm pack --dry-run"
+  },
+  "files": [
+    "index.js",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "education",
+    "security",
+    "npm",
+    "benign-demo-dependency"
+  ],
+  "author": "",
+  "license": "UNLICENSED"
+}

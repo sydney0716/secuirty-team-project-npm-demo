@@ -1,0 +1,30 @@
+{
+  "name": "edu-npm-dependency-chain-demo",
+  "version": "1.0.4",
+  "description": "Educational package that installs three dependencies, one with a postinstall demo.",
+  "main": "index.js",
+  "scripts": {
+    "pack:dry-run": "npm pack --dry-run"
+  },
+  "dependencies": {
+    "edu-npm-helper-alpha": "1.0.0",
+    "edu-npm-helper-beta": "1.0.0",
+    "edu-npm-postinstall-demo2": "1.0.3"
+  },
+  "files": [
+    "index.js",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "education",
+    "security",
+    "npm",
+    "dependency-chain-demo"
+  ],
+  "engines": {
+    "node": ">=16"
+  },
+  "author": "",
+  "license": "UNLICENSED"
+}
