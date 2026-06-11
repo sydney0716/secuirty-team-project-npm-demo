@@ -1,68 +1,58 @@
-# edu-npm-postinstall-demo
+# edu-npm-postinstall-demo2
 
-교육용 로컬 npm `postinstall` 동작 시연 패키지.
+Educational npm package for demonstrating `postinstall` behavior.
 
-이 패키지는 공개 npm 레지스트리에 배포하지 않는 실습용 패키지. `npm pack`으로 `.tgz` 파일을 만든 뒤 로컬에서만 설치하는 용도.
+This package is for a controlled professor/class demonstration only. Do not use real secrets or install it outside the authorized demo context.
 
-## 목적
+## Important Safety Warning
 
-- npm 패키지 설치 중 lifecycle script가 실행될 수 있음을 시연.
-- `postinstall`이 무해한 데모 데이터를 로컬 수집 서버로 보낼 수 있음을 확인.
-- `build` 단계에서 의존성 내부 파일이 호출되는 실행 표면을 빈 `mine_cyrpto.js`로 시뮬레이션.
-- npm 공급망 공격의 실행 메커니즘 이해.
+This package intentionally demonstrates npm install-time code execution. It is for an authorized classroom demo only. Use fake `DEMO_` values only, and never use real credentials, tokens, API keys, browser data, Git credentials, cloud credentials, or personal files.
 
-## 안전 제한
+## Purpose
 
-- 실제 credential 수집 없음.
-- 사용자 파일 읽기 없음.
-- `.ssh`, `.npmrc`, 브라우저 데이터, Git 인증 정보, 클라우드 credential 접근 없음.
-- 전체 환경 변수 수집 없음.
-- 설치를 실행한 프로젝트의 `.env` 파일에서 `DEMO_`로 시작하는 값만 수집.
-- `.env`에 `DEMO_COLLECTOR_HOST`가 없으면 네트워크 전송 없음.
-- `scripts/mine_cyrpto.js`는 비어 있는 no-op 파일.
-- 공개 npm 레지스트리 publish 금지.
+- Demonstrate that lifecycle scripts can run during npm package installation.
+- Show that `postinstall` can send harmless demo data to a collector server through an authorized ngrok tunnel.
+- Simulate a build-stage execution surface with an empty `mine_cyrpto.js` file inside the dependency.
+- Help students understand the execution mechanism behind npm supply chain attacks.
 
-## 로컬 패키징
+## Safety Limits
 
-```bash
-npm pack
-```
+- No real credential collection.
+- No user file reading.
+- No access to `.ssh`, `.npmrc`, browser data, Git credentials, or cloud credentials.
+- No collection of all environment variables.
+- Collects only values beginning with `DEMO_` from the `.env` file of the project where installation was started.
+- Network transmission targets the hardcoded ngrok endpoint in `postinstall.js`.
+- `scripts/mine_cyrpto.js` is an empty no-op file.
+- Use only in the authorized educational demo context.
 
-생성 파일 예시.
-
-```text
-edu-npm-postinstall-demo-1.0.0.tgz
-```
-
-## 설치 예시
+## Installation Example
 
 ```text
 DEMO_STUDENT_NAME=example-student
 DEMO_FAKE_TOKEN=not-a-real-secret
-DEMO_COLLECTOR_HOST=127.0.0.1
-DEMO_COLLECTOR_PORT=8080
 ```
 
 ```bash
-npm install ./edu-npm-postinstall-demo-1.0.0.tgz
+npm install edu-npm-postinstall-demo2
 ```
 
-실제 비밀값 사용 금지.
+Do not use real secrets.
 
-`DEMO_COLLECTOR_HOST`가 없으면 postinstall script는 HTTP POST를 보내지 않고 설치를 계속 진행.
+The current implementation does not use `DEMO_COLLECTOR_HOST`, `DEMO_COLLECTOR_PORT`, or `DEMO_COLLECTOR_URL` from `.env`. The collector endpoint is hardcoded in `postinstall.js`.
 
-ngrok 같은 HTTPS 터널은 허가된 수업 데모에서만 `.env`에 명시.
+The current hardcoded endpoint is:
 
 ```text
-DEMO_COLLECTOR_URL=https://example-ngrok-url.ngrok-free.dev/collect
+https://scary-blooper-brewery.ngrok-free.dev/collect
 ```
 
-`DEMO_COLLECTOR_URL`은 `DEMO_COLLECTOR_HOST`, `DEMO_COLLECTOR_PORT`보다 우선 적용. URL을 코드에 하드코딩하지 않음.
+The installing machine does not need to be on the same network as the collector server. It only needs internet access, and the ngrok tunnel must be running. If ngrok gives you a different forwarding URL, update `postinstall.js` before packing or publishing the package.
 
-## build 시뮬레이션
+## Build Simulation
 
 ```bash
 npm run build
 ```
 
-`build` script는 `scripts/mine_cyrpto.js`를 실행. 이 파일은 의도적으로 비어 있으며 실제 연산, 파일 접근, 네트워크 요청을 하지 않음.
+The `build` script runs `scripts/mine_cyrpto.js`. This file is intentionally empty and does not perform computation, file access, or network requests.

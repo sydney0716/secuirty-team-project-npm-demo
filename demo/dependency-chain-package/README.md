@@ -1,11 +1,11 @@
 # edu-npm-dependency-chain-demo
 
-교육용 npm dependency-chain 데모 패키지.
+Educational npm dependency-chain demo package.
 
-이 패키지 하나를 설치하면 dependencies로 3개 패키지가 함께 설치되는 구조.
+Installing this one package also installs three dependencies.
 
-- `edu-npm-helper-alpha`: 정상 helper dependency.
-- `edu-npm-helper-beta`: 정상 helper dependency.
-- `edu-npm-postinstall-demo`: `postinstall` 시연 dependency.
+- `edu-npm-helper-alpha`: benign helper dependency.
+- `edu-npm-helper-beta`: benign helper dependency.
+- `edu-npm-postinstall-demo2`: dependency used to demonstrate `postinstall`.
 
-교육용 데모 목적. 실제 secret 사용 금지.
+This package is for a controlled educational demo only. Do not use real secrets or install it outside the authorized demo context.

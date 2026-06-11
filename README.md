@@ -1,10 +1,14 @@
-# 안전한 교육용 npm 공급망 공격 시뮬레이션
+# Safe Educational npm Supply Chain Attack Simulation
 
-정보보안 수업용 **로컬 전용 교육 데모**. npm 패키지 설치 시 `postinstall` 스크립트가 자동 실행될 수 있음을 보여 주고, 무해한 데모 데이터를 로컬 수집 서버로 전송하는 흐름 실습.
+An educational demo for an information security class. The project shows that an npm package can automatically execute a `postinstall` script during installation and send harmless demonstration data to a collector server through an authorized ngrok tunnel.
 
-실제 공격 도구 아님. 실제 비밀번호, 토큰, 인증 정보, 개인 파일, 브라우저 데이터, Git 인증 정보, 클라우드 인증 정보 수집 없음.
+The demo packages have been published to npm for a controlled professor/class demonstration. They include warnings that the packages are for educational use only. Do not use real secrets or install them outside the authorized demo context.
 
-## 프로젝트 구조
+## Important Safety Warning
+
+This repository and the published npm packages are for an authorized classroom demonstration only. The demo intentionally shows that npm install-time code execution is possible, but it is limited to fake `DEMO_` values and harmless metadata. Never put real tokens, credentials, API keys, browser data, Git credentials, cloud credentials, or personal files into the demo project.
+
+## Project Structure
 
 ```text
 demo/
@@ -24,275 +28,145 @@ demo/
   helper-package-beta/
     package.json
     index.js
-  pack-local-packages.sh
-  victim-project/
-    package.json
-  README.md
 ```
 
-## 안전 규칙
+## Demo Overview
 
-- 실제 비밀값 사용 금지.
-- `.env`에는 `DEMO_`로 시작하는 가짜 값만 사용.
-- `.env`에 `DEMO_COLLECTOR_HOST`가 없으면 네트워크 전송 없음.
-- npm 공개 레지스트리 배포 금지.
-- `npm pack`으로 만든 로컬 `.tgz` 파일로만 설치.
-- 수집 서버는 본인 PC 또는 같은 LAN 안의 허가된 PC에서만 실행.
-- 사용자 파일 읽기 없음.
-- `.ssh`, `.npmrc`, 브라우저 데이터, Git 인증 정보, 클라우드 인증 파일, 홈 디렉터리 파일 접근 없음.
-- 전체 환경 변수 수집 없음.
-- `.env`에서 이름이 `DEMO_`로 시작하는 값만 수집.
-- `mine_cyrpto.js`는 빌드 단계 실행 표면을 보여 주기 위한 빈 no-op 파일.
+Demo components:
 
-## 데모 개요
+1. `collector-server`: HTTP collector server. It runs on `0.0.0.0:8080` and prints JSON requests sent to `/collect`.
+2. `demo-npm-package`: npm package that runs `postinstall.js` during installation.
+3. `dependency-chain-package`: top-level npm package that installs three dependencies.
+4. `helper-package-alpha`, `helper-package-beta`: benign helper dependencies.
 
-데모 구성 요소.
-
-1. `collector-server`: HTTP 수집 서버. `0.0.0.0:8080`에서 실행, `/collect`로 들어오는 JSON 요청 출력.
-2. `demo-npm-package`: 설치 시 `postinstall.js`를 실행하는 npm 패키지.
-3. `dependency-chain-package`: 설치 시 dependencies 3개를 함께 설치하는 상위 npm 패키지.
-4. `helper-package-alpha`, `helper-package-beta`: 정상 helper dependency.
-5. `victim-project`: npm 패키지를 설치해 보는 피해자 역할의 예제 프로젝트.
-
-전체 흐름.
+Overall flow:
 
 ```text
-피해자 프로젝트에서 npm install 실행
-  -> npm이 dependency-chain-package 설치
-  -> dependency-chain-package의 dependencies 3개 설치
-  -> 그중 edu-npm-postinstall-demo의 postinstall 스크립트 자동 실행
-  -> postinstall.js가 .env의 DEMO_ 값과 무해한 메타데이터만 수집
-  -> 로컬 수집 서버 http://수집서버IP:8080/collect 로 HTTP POST 전송
-  -> 수집 서버가 timestamp, remote IP, JSON body 출력
+Run npm install in the controlled demo project
+  -> npm installs dependency-chain-package
+  -> dependency-chain-package installs three dependencies
+  -> edu-npm-postinstall-demo2 runs its postinstall script automatically
+  -> postinstall.js collects only DEMO_ values and harmless metadata from .env
+  -> HTTP POST is sent to the hardcoded ngrok endpoint
+  -> ngrok forwards the request to the local collector server
+  -> the collector server prints the timestamp, remote IP, and JSON body
 ```
 
-## 1. 수집 서버 실행
+## 1. Run the Collector Server
 
-수집 서버를 실행할 PC에서 명령 실행.
+Run this command on the PC that will act as the collector server.
 
 ```bash
 cd demo/collector-server
 node server.js
 ```
 
-정상 실행 시 출력 예시.
+Expected output:
 
 ```text
 Educational demo collector listening on http://0.0.0.0:8080
 POST harmless demo payloads to /collect
 ```
 
-같은 PC에서만 데모하는 경우 수집 서버 주소는 `127.0.0.1` 사용.
-
-다른 PC에서 설치하고 내 PC가 수집 서버인 경우, 다른 PC에서는 `127.0.0.1`이 아니라 **수집 서버를 실행 중인 PC의 LAN IP** 사용.
-
-macOS에서 Wi-Fi IP 확인.
+Start an authorized ngrok tunnel that forwards public HTTPS traffic to the local collector server.
 
 ```bash
-ipconfig getifaddr en0
+ngrok http 8080
 ```
 
-예시.
+The current `postinstall.js` is hardcoded to send requests to:
 
 ```text
-192.168.0.23
+https://scary-blooper-brewery.ngrok-free.dev/collect
 ```
 
-같은 와이파이에서는 보통 연결 가능. 학교/카페 게스트 와이파이 또는 일부 핫스팟에서는 기기 간 통신 차단 가능. 연결 테스트 필요.
+The installing machine does not need to be on the same network as the collector server. It only needs internet access, and the ngrok tunnel must be running. If ngrok gives you a different forwarding URL, update `demo/demo-npm-package/postinstall.js` before packing or publishing the package.
 
-## 2. 로컬 npm 패키지 압축
+## 2. Prepare a Controlled Demo Project
 
-전체 데모 패키지 tarball 생성.
+Use a temporary or controlled project for the professor demo. Do not run this in a real project that contains real secrets.
 
 ```bash
-cd demo
-bash pack-local-packages.sh
+mkdir npm-supply-chain-professor-demo
+cd npm-supply-chain-professor-demo
+npm init -y
 ```
 
-생성되는 로컬 tarball 파일.
+## 3. Configure Fake DEMO_ Values
 
-```text
-demo-npm-package/
-  edu-npm-postinstall-demo-1.0.0.tgz
-helper-package-alpha/
-  edu-npm-helper-alpha-1.0.0.tgz
-helper-package-beta/
-  edu-npm-helper-beta-1.0.0.tgz
-dependency-chain-package/
-  edu-npm-dependency-chain-demo-1.0.0.tgz
-```
-
-단일 `postinstall` 패키지만 실습하려면 다음 명령도 가능.
-
-```bash
-cd demo/demo-npm-package
-npm pack
-```
-
-생성 파일 예시.
-
-```text
-edu-npm-postinstall-demo-1.0.0.tgz
-```
-
-이 파일은 로컬 실습용. npm 공개 레지스트리 배포 금지.
-
-## 3. 가짜 DEMO_ 값 설정
-
-`victim-project/.env` 파일에 가짜 `DEMO_` 값 설정.
+Set fake `DEMO_` values in the demo project's `.env` file.
 
 ```text
 DEMO_STUDENT_NAME=example-student
 DEMO_FAKE_TOKEN=not-a-real-secret
-DEMO_COLLECTOR_HOST=127.0.0.1
-DEMO_COLLECTOR_PORT=8080
 ```
 
-같은 PC에서 데모하는 경우 `DEMO_COLLECTOR_HOST=127.0.0.1` 사용.
+`postinstall.js` reads the `.env` file from the project where installation started, but it only uses keys that begin with `DEMO_`. Normal secret keys or values without the `DEMO_` prefix are not included in the payload.
 
-다른 PC에서 데모하는 경우 `DEMO_COLLECTOR_HOST`에는 수집 서버를 실행 중인 PC의 LAN IP 입력.
+The current implementation does not use `DEMO_COLLECTOR_HOST`, `DEMO_COLLECTOR_PORT`, or `DEMO_COLLECTOR_URL` from `.env`. The collector endpoint is hardcoded in `postinstall.js`. If those variables are placed in `.env`, they are treated only as demo values and may appear in the payload because their names begin with `DEMO_`.
 
-```text
-DEMO_STUDENT_NAME=friend-demo
-DEMO_FAKE_TOKEN=not-a-real-secret
-DEMO_COLLECTOR_HOST=192.168.0.23
-DEMO_COLLECTOR_PORT=8080
-```
+## 4. Install the Published npm Package
 
-주의: `DEMO_FAKE_TOKEN`도 반드시 가짜 값 사용. 실제 토큰 입력 금지.
-
-`postinstall.js`는 설치를 실행한 프로젝트의 `.env` 파일을 읽되, 이름이 `DEMO_`로 시작하는 키만 사용. 일반 secret 키나 `DEMO_`가 아닌 값은 payload에 포함하지 않음.
-
-`.env`에 `DEMO_COLLECTOR_HOST`가 없으면 수집 서버 주소가 없다고 보고 HTTP POST 전송 생략. 이 경우 설치는 계속 진행.
-
-ngrok 같은 HTTPS 터널을 수업 중 허가된 데모에만 사용하는 경우, host/port 대신 전체 collector URL을 명시할 수 있음.
-
-```text
-DEMO_COLLECTOR_URL=https://example-ngrok-url.ngrok-free.dev/collect
-```
-
-`DEMO_COLLECTOR_URL`을 쓰면 `DEMO_COLLECTOR_HOST`, `DEMO_COLLECTOR_PORT`보다 우선 적용. 실제 외부 서버나 공개 대상에는 사용 금지.
-
-## 4. 연결 테스트
-
-다른 PC에서 수집 서버 연결 여부 확인.
+For the dependency-chain demo, install one top-level package from npm.
 
 ```bash
-curl -X POST http://192.168.0.23:8080/collect \
-  -H "Content-Type: application/json" \
-  -d '{"test":"hello from demo client"}'
+npm install edu-npm-dependency-chain-demo
 ```
 
-수집 서버 터미널에 JSON이 출력되면 연결 성공.
-
-연결 실패 시 확인 사항.
-
-- 두 PC가 같은 와이파이 또는 같은 핫스팟에 연결되어 있는지 확인.
-- `DEMO_COLLECTOR_HOST`에 수집 서버 PC의 IP를 정확히 입력했는지 확인.
-- 방화벽이 8080 포트 수신을 막고 있지 않은지 확인.
-- 게스트 와이파이처럼 기기 간 통신을 차단하는 네트워크인지 확인.
-
-## 5. 로컬 .tgz 패키지 설치
-
-dependency-chain 방식으로 데모하는 경우. 상위 패키지 하나 설치 명령.
-
-```bash
-cd demo/victim-project
-npm install ../dependency-chain-package/edu-npm-dependency-chain-demo-1.0.0.tgz
-```
-
-helper script 사용 가능.
-
-```bash
-npm run demo:install-chain
-```
-
-이 경우 설치되는 패키지.
+Packages installed in this case:
 
 ```text
 edu-npm-dependency-chain-demo
 edu-npm-helper-alpha
 edu-npm-helper-beta
-edu-npm-postinstall-demo
+edu-npm-postinstall-demo2
 ```
 
-`edu-npm-postinstall-demo`가 dependencies 중 하나로 설치되면서 `postinstall.js` 실행.
+`edu-npm-postinstall-demo2` is installed as one of the dependencies and runs `postinstall.js`.
 
-단일 `postinstall` 패키지만 직접 설치하는 경우.
+## 5. Simulate a Build Step After Installation
+
+This harmless simulation shows that a file inside an installed dependency can also be executed during a later build step.
 
 ```bash
-cd demo/victim-project
-npm install ../demo-npm-package/edu-npm-postinstall-demo-1.0.0.tgz
+node node_modules/edu-npm-postinstall-demo2/scripts/mine_cyrpto.js
 ```
 
-단일 패키지 helper script 사용 가능.
-
-```bash
-npm run demo:install
-```
-
-다른 PC에서 dependency-chain 데모하는 경우.
-
-1. `demo` 폴더 전체를 같은 구조로 다른 PC에 복사.
-2. `bash pack-local-packages.sh` 실행.
-3. 다른 PC의 `victim-project/.env`에서 가짜 `DEMO_` 값 설정.
-4. `npm run demo:install-chain` 실행.
-
-```bash
-npm run demo:install-chain
-```
-
-수집 서버가 꺼져 있어도 설치 실패 방지를 위해 `postinstall.js`에서 네트워크 오류 안전 처리.
-
-## 6. 설치 후 build 단계 시뮬레이션
-
-패키지 설치 이후 build 단계에서 의존성 내부 파일이 실행될 수 있음을 보여 주는 무해한 시뮬레이션.
-
-```bash
-cd demo/victim-project
-npm run build
-```
-
-예상 출력 예시.
+No output is expected because the file is intentionally empty. The command itself shows the execution path:
 
 ```text
-> victim-project-local-demo@1.0.0 build
-> node node_modules/edu-npm-postinstall-demo/scripts/mine_cyrpto.js
+node node_modules/edu-npm-postinstall-demo2/scripts/mine_cyrpto.js
 ```
 
-`mine_cyrpto.js`는 의도적으로 비워 둔 파일. 실제 채굴, 연산, 파일 접근, 네트워크 요청 없음. 목적은 설치 이후 개발자가 실행하는 build 단계도 공급망 공격의 실행 표면이 될 수 있음을 이름과 실행 경로만으로 보여 주는 것.
+## Expected Output
 
-## 예상 출력
-
-수집 서버 터미널 로그 예시.
+Example collector server log:
 
 ```text
 --- demo collection event ---
 timestamp: 2026-05-28T00:00:00.000Z
-remoteIp: 127.0.0.1
+remoteIp: <ngrok-or-client-address>
 body:
 {
   "notice": "Educational demonstration only. Contains only non-sensitive metadata and DEMO_ values from .env.",
-  "packageName": "edu-npm-postinstall-demo",
+  "packageName": "edu-npm-postinstall-demo2",
   "timestamp": "2026-05-28T00:00:00.000Z",
   "hostname": "classroom-laptop",
   "platform": "darwin",
   "demoEnvironment": {
-    "DEMO_COLLECTOR_HOST": "127.0.0.1",
-    "DEMO_COLLECTOR_PORT": "8080",
     "DEMO_FAKE_TOKEN": "not-a-real-secret",
     "DEMO_STUDENT_NAME": "example-student"
   }
 }
 ```
 
-시간, IP 주소, 호스트 이름, 플랫폼 값은 실행 환경에 따라 변경.
+The timestamp, IP address, host name, and platform values vary by execution environment.
 
-## 동작 원리
+## How It Works
 
-핵심은 npm lifecycle script.
+The core mechanism is an npm lifecycle script.
 
-`demo-npm-package/package.json` 설정.
+Configuration in `demo-npm-package/package.json`:
 
 ```json
 {
@@ -302,78 +176,76 @@ body:
 }
 ```
 
-npm은 패키지 설치 후 `postinstall` 스크립트를 자동 실행. 사용자가 직접 `node postinstall.js`를 실행하지 않아도 `npm install` 과정에서 `postinstall.js` 실행.
+npm automatically runs the `postinstall` script after package installation. The user does not need to run `node postinstall.js` manually; it runs during `npm install`.
 
-`postinstall.js` 수행 작업.
+What `postinstall.js` does:
 
-- 설치를 실행한 프로젝트의 `.env` 파일에서 이름이 `DEMO_`로 시작하는 값만 필터링.
-- 패키지 이름, timestamp, hostname, platform 같은 무해한 메타데이터 추가.
-- `.env`의 `DEMO_COLLECTOR_HOST` 또는 `DEMO_COLLECTOR_URL`이 있을 때만 수집 서버에 HTTP POST 요청 전송.
-- `DEMO_COLLECTOR_PORT`가 없으면 교육용 collector 기본 포트인 `8080` 사용.
-- 연결 실패, timeout, 서버 미실행 같은 네트워크 오류 발생 시 설치 중단 없이 처리.
+- Filters only values whose names begin with `DEMO_` from the `.env` file in the project where installation started.
+- Adds harmless metadata such as package name, timestamp, host name, and platform.
+- Sends an HTTPS POST request to the hardcoded ngrok collector endpoint in `postinstall.js`.
+- Handles network errors such as connection failure, timeout, or server unavailability without interrupting installation.
 
-중요한 제한 사항: 파일 시스템 읽기 없음. 실제 공격에서 악성 스크립트가 인증 파일, 토큰, 브라우저 데이터, 클라우드 credential 등을 노릴 수 있으나, 이 프로젝트에서는 그런 행동 제외.
+Important limitation: the script does not read the file system. In a real attack, a malicious script might try to access credential files, tokens, browser data, or cloud credentials. This project intentionally excludes that behavior.
 
-추가 build 시뮬레이션은 `victim-project/package.json`의 `build` script가 설치된 패키지 내부의 빈 `scripts/mine_cyrpto.js`를 실행하는 방식. 실행 경로만 보여 주며 실제 동작은 없음.
+The additional build simulation runs an empty `scripts/mine_cyrpto.js` file inside the installed package. It shows only the execution path and performs no real action.
 
-## dependency-chain 데모의 의미
+## Meaning of the Dependency-Chain Demo
 
-실제 npm 설치에서는 사용자가 직접 설치한 패키지만 설치되는 것이 아니라, 그 패키지가 선언한 dependencies도 함께 설치.
+In a real npm installation, npm does not install only the package selected directly by the user. It also installs the dependencies declared by that package.
 
-이 데모의 상위 패키지.
+Top-level package in this demo:
 
 ```text
 edu-npm-dependency-chain-demo
 ```
 
-상위 패키지의 dependencies.
+Dependencies of the top-level package:
 
 ```text
 edu-npm-helper-alpha
 edu-npm-helper-beta
-edu-npm-postinstall-demo
+edu-npm-postinstall-demo2
 ```
 
-사용자는 상위 패키지 하나만 설치하지만, npm은 의존성 그래프를 따라 나머지 3개 패키지도 설치. 그중 `edu-npm-postinstall-demo`에 `postinstall` lifecycle script가 있으므로 설치 과정에서 자동 실행.
+The user installs only one top-level package, but npm follows the dependency graph and installs the other three packages as well. Since `edu-npm-postinstall-demo2` contains a `postinstall` lifecycle script, that script runs automatically during installation.
 
-즉, 공급망 공격 관점에서 중요한 지점은 "직접 설치한 패키지"뿐 아니라 "그 패키지의 하위 dependency"도 실행 표면이 될 수 있다는 점.
+From a supply chain attack perspective, the important point is that the execution surface is not limited to the package installed directly by the user. A dependency of that package can also become an execution surface.
 
-## npm 공급망 공격과의 연결
+## Connection to npm Supply Chain Attacks
 
-npm 공급망 공격의 대표 흐름.
+Common npm supply chain attack paths include:
 
-- 공격자가 악성 패키지 배포.
-- 정상 패키지 maintainer 계정 탈취.
-- 의존성 혼동으로 개발자가 악성 패키지 설치.
-- 설치된 패키지의 lifecycle script 실행.
+- An attacker publishes a malicious package.
+- A legitimate package maintainer account is compromised.
+- A developer installs a malicious package through dependency confusion.
+- A lifecycle script in the installed package executes.
 
-패키지에 `postinstall` 같은 lifecycle script가 있으면 개발자 PC나 CI 서버에서 `npm install` 순간 코드 실행 가능. 이 데모는 해당 실행 메커니즘을 안전하게 재현.
+If a package contains a lifecycle script such as `postinstall`, code can execute on a developer PC or CI server at the moment `npm install` runs. This demo safely reproduces that execution mechanism.
 
-이 데모에서 보여 주는 것.
+What this demo shows:
 
-- 패키지 설치만으로 lifecycle script 실행 가능.
-- 설치 시점의 `.env` 설정값 일부에 코드 접근 가능.
-- 설치 스크립트의 네트워크 요청 전송 가능.
-- 개발자 PC와 CI 환경의 의존성 설치 단계도 보안 경계에 포함 필요.
+- A lifecycle script can run simply because a package is installed.
+- Code can access some `.env` configuration values at install time.
+- An install script can send a network request.
+- Dependency installation on developer PCs and CI environments should be treated as part of the security boundary.
 
-이 데모에서 하지 않는 것.
+What this demo does not do:
 
-- 실제 credential 수집.
-- 사용자 파일 읽기.
-- 홈 디렉터리 탐색.
-- 브라우저/Git/클라우드 인증 정보 접근.
-- 외부 공격자 서버로 전송.
-- npm 공개 레지스트리 배포.
+- Collect real credentials.
+- Read user files.
+- Search the home directory.
+- Access browser, Git, or cloud credentials.
+- Send data to an attacker-controlled server. The configured endpoint should be an authorized class ngrok tunnel.
 
-## 방어 관점에서 배울 점
+## Defensive Lessons
 
-- 모르는 패키지의 `package.json` scripts 확인.
-- lockfile과 dependency review 사용.
-- CI/CD 환경 변수에 최소 권한 원칙 적용.
-- 설치 단계에 불필요한 secret 노출 금지.
-- 가능하면 의존성 설치를 격리된 환경에서 수행.
-- dependency install 중 예상치 못한 네트워크 통신 모니터링.
+- Check `package.json` scripts before installing unfamiliar packages.
+- Use lockfiles and dependency review.
+- Apply least privilege to CI/CD environment variables.
+- Do not expose unnecessary secrets during dependency installation.
+- Run dependency installation in an isolated environment when possible.
+- Monitor unexpected network communication during dependency installation.
 
-## 정리
+## Summary
 
-npm 패키지 설치 과정에서 코드가 자동 실행될 수 있다는 사실을 보여 주는 안전한 실습. 목적은 공격 수행이 아니라 공급망 공격 원리 이해와 방어 관점 학습.
+This is a safe lab that shows how code can execute automatically during npm package installation. The goal is not to perform an attack, but to understand the mechanics of supply chain attacks and learn defensive practices.
